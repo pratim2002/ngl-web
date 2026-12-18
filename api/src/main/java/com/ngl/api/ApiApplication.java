@@ -1,4 +1,4 @@
-package com.menufriend.api;
+package com.ngl.api;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;

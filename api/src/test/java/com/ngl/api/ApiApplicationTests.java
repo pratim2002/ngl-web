@@ -1,4 +1,4 @@
-package com.menufriend.api;
+package com.ngl.api;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
