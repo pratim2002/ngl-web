@@ -1,0 +1,14 @@
+services:
+  db:
+    image: postgres:17
+    container_name: ngl-db
+    environment:
+      POSTGRES_DB: ngl
+      POSTGRES_USER: ngl
+      POSTGRES_PASSWORD: ngl_local_only
+    ports:
+      - "5433:5432"
+    volumes:
+      - ngl-db-data:/var/lib/postgresql/data
+volumes:
+  ngl-db-data:
