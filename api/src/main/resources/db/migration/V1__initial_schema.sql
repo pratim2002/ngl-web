@@ -1,19 +1,30 @@
+-- Keeps updated_at current on every update, whatever the code does.
+CREATE FUNCTION set_updated_at() RETURNS TRIGGER
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    NEW.updated_at := now();
+    RETURN NEW;
+END
+$$;
+
 -- The two founders. Anyone not listed here is refused at login.
+-- Emails are stored lowercase; login lowercases once before looking one up.
 CREATE TABLE reviewers (
     id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    email         TEXT NOT NULL UNIQUE,
+    email         TEXT NOT NULL UNIQUE CHECK (email = lower(email)),
     display_name  TEXT NOT NULL,
     active        BOOLEAN NOT NULL DEFAULT TRUE,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Human-readable references like NGL-0001.
+-- Human-readable references like NGL-000001.
 CREATE SEQUENCE entry_ref_seq;
 
--- Pads to at least four digits but never cuts digits off, so 10000 becomes NGL-10000.
+-- Pads to at least six digits but never cuts digits off, so 1000000 becomes NGL-1000000.
 CREATE FUNCTION entry_ref(n BIGINT) RETURNS TEXT
     LANGUAGE sql IMMUTABLE STRICT
-    AS $$ SELECT 'NGL-' || lpad(n::text, greatest(4, length(n::text)), '0') $$;
+    AS $$ SELECT 'NGL-' || lpad(n::text, greatest(6, length(n::text)), '0') $$;
 
 -- One row per audition entry.
 CREATE TABLE entries (
@@ -21,17 +32,17 @@ CREATE TABLE entries (
     ref                        TEXT NOT NULL UNIQUE
                                DEFAULT entry_ref(nextval('entry_ref_seq')),
     season                     TEXT NOT NULL,
-    full_name                  TEXT NOT NULL CHECK (char_length(full_name) BETWEEN 2 AND 80),
-    phone_e164                 TEXT NOT NULL,
-    email                      TEXT,
-    country                    TEXT NOT NULL,
-    city                       TEXT NOT NULL,
+    full_name                  TEXT NOT NULL CHECK (char_length(btrim(full_name)) BETWEEN 2 AND 80),
+    phone_e164                 TEXT NOT NULL CHECK (phone_e164 ~ '^\+[1-9][0-9]{6,14}$'),
+    email                      TEXT CHECK (char_length(email) <= 254),
+    country                    TEXT NOT NULL CHECK (char_length(btrim(country)) BETWEEN 2 AND 60),
+    city                       TEXT NOT NULL CHECK (char_length(btrim(city)) BETWEEN 1 AND 80),
     category                   TEXT NOT NULL CHECK (category IN (
                                    'standup', 'music', 'dance', 'rap_spoken_word',
                                    'magic', 'impressions', 'odd_skills', 'other')),
-    video_url                  TEXT NOT NULL,
+    video_url                  TEXT NOT NULL CHECK (char_length(video_url) <= 500),
     video_host                 TEXT NOT NULL CHECK (video_host IN ('youtube', 'instagram', 'tiktok', 'facebook')),
-    video_id                   TEXT NOT NULL,
+    video_id                   TEXT NOT NULL CHECK (char_length(video_id) <= 100),
     social_handle              TEXT CHECK (char_length(social_handle) <= 60),
     act_description            TEXT NOT NULL CHECK (char_length(act_description) <= 400),
     live_experience            TEXT NOT NULL CHECK (live_experience IN ('never', 'few', 'regularly', 'professional')),
@@ -90,11 +101,22 @@ CREATE TABLE notes (
 );
 
 -- Every decision, change and phone-number reveal. Rows are only ever added.
+-- entry_ref keeps the NGL reference after an entry is deleted and entry_id is cleared.
+-- detail must never contain personal data such as phone numbers or emails.
 CREATE TABLE audit_events (
     id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     entry_id     UUID REFERENCES entries (id) ON DELETE SET NULL,
+    entry_ref    TEXT,
     actor_id     BIGINT REFERENCES reviewers (id),
     action       TEXT NOT NULL,
     detail       JSONB,
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE INDEX audit_events_by_entry ON audit_events (entry_id);
+
+-- Attach set_updated_at() to every table with an updated_at column.
+CREATE TRIGGER entries_set_updated_at       BEFORE UPDATE ON entries       FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+CREATE TRIGGER founder_calls_set_updated_at BEFORE UPDATE ON founder_calls FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+CREATE TRIGGER scores_set_updated_at        BEFORE UPDATE ON scores        FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+CREATE TRIGGER notes_set_updated_at         BEFORE UPDATE ON notes         FOR EACH ROW EXECUTE FUNCTION set_updated_at();
