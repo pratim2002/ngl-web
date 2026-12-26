@@ -10,5 +10,11 @@ services:
       - "5433:5432"
     volumes:
       - ngl-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ngl -d ngl"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
 volumes:
   ngl-db-data:
