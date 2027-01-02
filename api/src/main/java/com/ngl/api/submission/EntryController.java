@@ -13,11 +13,15 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/entries")
 public class EntryController {
 
+    private final EntryService entryService;
+
+    public EntryController(EntryService entryService) {
+        this.entryService = entryService;
+    }
+
     @PostMapping
-    @ResponseStatus(HttpStatus.ACCEPTED)
+    @ResponseStatus(HttpStatus.CREATED)
     public Map<String, String> submit(@Valid @RequestBody EntryRequest request) {
-        // Temporary. Pull request 3 replaces this with saving the entry
-        // and answering 201 Created with its reference, like NGL-000001.
-        return Map.of("status", "valid");
+        return Map.of("ref", entryService.submit(request));
     }
 }
