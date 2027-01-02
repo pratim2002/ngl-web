@@ -7,12 +7,25 @@ spring:
     password: ${DB_PASSWORD:ngl_local_only}
     hikari:
       maximum-pool-size: 10
+      data-source-properties:
+        # Keeps Postgres's DETAIL line (e.g. "Key (season, phone_e164)=(...)") out of
+        # exception messages, so personal data can't reach logs through an exception.
+        logServerErrorDetail: false
   jpa:
     open-in-view: false
     hibernate:
       ddl-auto: validate
   flyway:
     enabled: true
+
+ngl:
+  season: "2026-27"
+  terms-version: "v1.0-2026-09"
+
+logging:
+  level:
+    # Hibernate 7 logs every SQL error itself, before our code can handle it.
+    org.hibernate.orm.jdbc.error: off
 
 management:
   endpoints:

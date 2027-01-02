@@ -34,7 +34,7 @@ CREATE TABLE entries (
     season                     TEXT NOT NULL,
     full_name                  TEXT NOT NULL CHECK (char_length(btrim(full_name)) BETWEEN 2 AND 80),
     phone_e164                 TEXT NOT NULL CHECK (phone_e164 ~ '^\+[1-9][0-9]{6,14}$'),
-    email                      TEXT CHECK (char_length(email) <= 254),
+    email                      TEXT CHECK (char_length(email) <= 254) CHECK (email = lower(email)),
     country                    TEXT NOT NULL CHECK (char_length(btrim(country)) BETWEEN 2 AND 60),
     city                       TEXT NOT NULL CHECK (char_length(btrim(city)) BETWEEN 1 AND 80),
     category                   TEXT NOT NULL CHECK (category IN (
