@@ -33,6 +33,11 @@ Most visitors use mid-range Android phones on 4G in Nepal. Build mobile-first.
   changed.
 - The GitHub CLI is not signed in. Give the `pull/new/<branch>` link instead of
   opening pull requests.
+- Review fixes go in as a **new commit** on the same branch. Never amend or rewrite
+  pushed history.
+- After a merge: `git switch main`, `git pull`, `git branch -D <branch>` (capital `-D`,
+  since squash merges aren't recognised as merged), `git fetch --prune`.
+- Never delete a branch on GitHub. GitHub deletes merged branches automatically.
 
 ---
 
@@ -67,7 +72,7 @@ values. The local password in `docker-compose.yml` is for this laptop only.
 | Admin login | Google sign-in, only for emails in `reviewers`. Founders keep Google 2-Step Verification on |
 | Domains | One registrable domain: site, `admin.` and `api.` subdomains (cookies stay `SameSite=Lax`) |
 | Designs | Final. Site: `docs/design/site-reference.html`. Dashboard: inbox split with stage tabs, list, profile with video, form answers, scorecard, founder calls, private note, Reject / Maybe / Shortlist |
-| Workflow | GitHub Flow, squash merges, Dependabot monthly with grouped minor/patch updates |
+| Workflow | GitHub Flow. Squash merges only (merge commits disabled in repo settings). Dependabot monthly: Maven and npm updates grouped for minor and patch; GitHub Actions updates grouped together, majors included |
 
 ### Still open (founders decide)
 
@@ -123,7 +128,7 @@ founder's four scores are complete.
 | `liveExperience` | yes | `never`, `few`, `regularly`, `professional` |
 | `is18Plus`, `consentOriginalMaterial`, `consentFilming`, `consentContact` | yes, all `true` | Explicit checkboxes. Age is never inferred |
 | `idempotencyKey` | yes | UUID generated when the form loads |
-| `turnstileToken` | yes | Verified server-side |
+| `turnstileToken` | yes, from PR 5 | Verified server-side. Not enforced until PR 5 adds it |
 | `website` | must be empty | Honeypot field, hidden from humans |
 
 Set **by the server only**: `season`, `terms_version`, `terms_accepted_at`, `stage`,
@@ -183,6 +188,14 @@ Set **by the server only**: `season`, `terms_version`, `terms_accepted_at`, `sta
 - `shortLink` is **not stored**: the dashboard re-derives it with `VideoLinks.parse` from
   the stored `video_url` when it needs to decide between an inline player and an
   "Open on TikTok/Facebook" button.
+- **Re-check lengths after trimming.** `EntryRequest` checks raw text, but V1 checks
+  trimmed text (`btrim`), so `" a "` passes Java and fails the database with a 500.
+  After trimming, the service checks `fullName` 2–80, `country` 2–60 and `city` 1–80
+  and returns field errors. A database CHECK must never be the first to notice.
+- **Edit V1** (staging doesn't exist yet) to add `CHECK (email = lower(email))` on
+  `entries.email`, then reset the local database
+  (`docker compose down -v && docker compose up -d --wait`). The service lowercases;
+  the database is the safety net.
 - Success: `201 {"ref": "NGL-000001"}`.
 - Tests: service mapping (every field lands in the right column; trimming; lowercased
   email), field errors for a bad phone and a bad link, and an integration test that posts
@@ -210,6 +223,8 @@ Response bodies never include stack traces, SQL errors, or constraint names.
 - Store IPs only as HMAC-SHA256 with `IP_HASH_SALT`. Never raw.
 - Never log request bodies. Exceptions must not leak phone numbers or emails.
 - Secrets only in environment variables. Commit `.env.example`, never `.env`.
+  `.env.example` is added in PR 5 with the first secrets (`IP_HASH_SALT`,
+  `TURNSTILE_SECRET_KEY`).
 
 ## Tests that must exist by the end of Phase 2
 
